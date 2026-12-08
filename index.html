@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vinii Imports — Painel Admin</title>
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" href="./app-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -706,6 +709,12 @@ Você pode colocar várias observações, uma por linha."></textarea></div>
    <div class="panel-title"><h1>Notificações</h1><p>Acompanhe os contatos e simulações recebidos.</p></div>
   <section class="block">
     <h2>Notificações no celular</h2>
+    <div style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:20px;background:rgba(201,162,39,.06)">
+      <h3 style="margin:0 0 8px">Notificações push neste aparelho</h3>
+      <p style="color:var(--ink-dim);font-size:13px;margin:0 0 12px">Ative os avisos diretamente no celular. Ao trocar de aparelho, use este botão novamente. No iPhone, abra o ADM pelo ícone adicionado à Tela de Início do Safari.</p>
+      <button type="button" class="logout" id="branded-push-enable">🔔 Ativar notificações neste aparelho</button>
+      <p id="branded-push-status" role="status" aria-live="polite" style="font-size:13px;margin:12px 0 0;color:var(--ink-dim)">Toque no botão para ativar os avisos.</p>
+    </div>
     <p style="color:var(--ink-dim);font-size:13px;margin:-6px 0 16px;">Receba um e-mail no celular sempre que entrar um novo pedido ou uma nova simulação de Upgrade. Se o app Gmail estiver com notificações ativadas, a notificação chega no celular automaticamente.</p>
     <form class="add-form" id="notification-form">
       <div class="full"><label>E-mail para receber as notificações</label><input type="email" id="notification-email" placeholder="seuemail@gmail.com" required></div>
@@ -950,7 +959,7 @@ function showAuthenticatedAdmin(data,token){
  if(!data||!data.totais||!Array.isArray(data.produtos)||!Array.isArray(data.capinhas)){const e=new Error('O servidor respondeu com dados incompletos. Atualize a implantação do Apps Script.');e.code='data';throw e;}
  const previous=TOKEN;TOKEN=token;
  try{renderAll(data);}catch(err){TOKEN=previous;const e=new Error('O servidor respondeu, mas ocorreu uma falha ao montar o painel. Recarregue a página e tente novamente.');e.code='render';throw e;}
- adminSessionSet('vinii_admin_token',TOKEN);writeAdminCache(data);document.getElementById('login-screen').style.display='none';document.getElementById('app').style.display='grid';
+ adminSessionSet('vinii_admin_token',TOKEN);writeAdminCache(data);document.getElementById('login-screen').style.display='none';document.getElementById('app').style.display='grid';window.dispatchEvent(new Event('vinii-admin-login'));
 }
 function adminLoginError(data){return data.error==='unauthorized'?'Senha incorreta. Confira e tente novamente.':data.error==='admin_data_unavailable'?'Senha validada, mas o servidor não conseguiu carregar o painel. Confira as execuções do Apps Script.':'O servidor não conseguiu abrir o painel. Confira se a implantação está atualizada.';}
 
@@ -2059,5 +2068,7 @@ $('save').onclick=async()=>{status('Salvando regra…');try{const r=await apiPos
 $('check').onclick=async()=>{reset();try{const d=data(),items=parse(v('text'));let r=null;if(!d.precoFinal){const a=await apiGet('getEncomendasAdmin',{token:TOKEN});if(a.error)throw Error(a.error);r=a.rules.find(x=>x.Fornecedor===d.fornecedor&&x.Categoria===d.categoria);if(!r)throw Error('Salve uma regra para esta categoria primeiro.');}const p=i=>{if(!r)return i.valor;const n=(i.valor+Number(r.Fixo))*(1+Number(r.Percentual)/100)+Number(r.Adicional),s=Number(r.Arredondamento);return s?Math.ceil(n/s-1e-10)*s:Math.round(n*100)/100};$('preview').textContent=items.map(i=>`${i.nome} ${i.cores} — ${money(p(i))}`).join('\n');staged={...d,items};$('commit').disabled=false;status(items.length+' produtos na prévia.');}catch(e){status(e.message)}};
 $('commit').onclick=async()=>{if(!staged){status('Gere a prévia primeiro.');return;}const b=staged,btn=$('commit');btn.disabled=true;$('check').disabled=true;status('Salvando '+b.items.length+' produtos… Não feche a página.');const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);try{const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'encImport',...b,token:TOKEN}),signal:controller.signal});if(!response.ok)throw Error('HTTP '+response.status);const r=await response.json();if(!r.ok||r.error||r.count!==b.items.length)throw Error(r.error||'O servidor não confirmou a quantidade.');reset();status(r.count+' produtos importados com sucesso.');try{const d=await load(true);const saved=d.items.filter(i=>i.Fornecedor===b.fornecedor&&i.Categoria===b.categoria).length;status(r.count+' produtos importados. '+saved+' encontrados no catálogo desta categoria.');}catch(e){status(r.count+' produtos importados; falha ao consultar: '+e.message);}}catch(e){status('Não foi possível confirmar: '+(e.name==='AbortError'?'tempo limite excedido':e.message)+'. Consulte o catálogo antes de tentar novamente.');}finally{clearTimeout(timer);$('check').disabled=false;btn.disabled=!staged;}};
 })();</script>
+<script src="./branded-push.js"></script>
+<script>if(TOKEN)window.dispatchEvent(new Event("vinii-admin-login"));</script>
 </body>
 </html>
